@@ -1,0 +1,81 @@
+# Server Monitor
+
+A very light native macOS menu bar app that shows the servers you're running
+(Node.js, Python, Nginx, Apache, MySQL, PostgreSQL, Redis, and more) — with
+their URL:port, CPU/RAM usage, and one-click actions to open them in a browser
+or kill them.
+
+- Lives only in the **system tray** — no Dock icon, no window.
+- Tiny footprint: pure AppKit + Swift, ~2 subprocess calls per refresh, no background timer when idle.
+- Built **without full Xcode** — only the free Command Line Tools (`swiftc`) are needed.
+
+## Requirements
+
+- macOS 13 (Ventura) or newer
+- To build: Xcode Command Line Tools only (`xcode-select --install`)
+
+## Build & Run
+
+```bash
+./build.sh          # compiles and packages build/ServerMonitor.app
+open build/ServerMonitor.app
+```
+
+The icon (a small server-rack glyph) appears in the menu bar. Click it to see
+your running servers, iStat-Menu style.
+
+Headless test mode (no GUI, prints what the scanner sees):
+
+```bash
+build/ServerMonitor.app/Contents/MacOS/ServerMonitor --scan
+```
+
+## Using the app
+
+Click the tray icon to open the list. Each server row shows:
+
+- **Icon + type** — bundled icons for Node.js, Python, Bun, Deno, Java,
+  Apache, Nginx and databases (MySQL/PostgreSQL/Redis); SF Symbols for the rest
+- **Ordered list** — Node, Python, Apache, Nginx, MySQL first, everything else after
+- **URL:port** — e.g. `localhost:3000`
+- **CPU % and RAM usage**
+
+Open a server's submenu to:
+
+- **Page: …** — the HTML `<title>` of the page served at that address
+  (Node/Python/Apache/Nginx only; fetched on demand, cached 60 s)
+- **Open localhost:PORT in Browser** — one entry per listening port
+- **Kill Server (PID …)** — asks for confirmation first, sends SIGTERM,
+  escalates to SIGKILL after 2.5 s if the process is still alive
+
+Menu extras:
+
+- **Launch at Login** — toggles auto-start via the official macOS login-item API
+- **Refresh Now** (⌘R) — re-scan immediately (the list also refreshes every time you open it)
+- **About Server Monitor** — credits popup with the app icon (Abym, 2026, v1.0)
+
+The app bundle carries a custom icon generated from `resources/server-svgrepo-com.svg`.
+- **Quit** (⌘Q)
+
+## How it works
+
+Detection uses two cheap system calls per refresh:
+
+1. `lsof -nP -iTCP -sTCP:LISTEN` → every process listening on a TCP port
+2. `ps -p <pids> -o pid,pcpu,rss,command` → CPU, memory and command line
+
+The command line is matched against known server signatures to pick the type
+and icon. Nothing is installed on your servers — it's read-only observation
+plus explicit, confirmed kill actions.
+
+## Notes & limitations
+
+- Only TCP listeners are shown (UDP/Unix sockets are not).
+- macOS system daemons (e.g. ControlCenter, rapportd) are filtered out; only
+  your app/dev servers are listed.
+- Forking servers (Apache, nginx) are shown once per service — worker
+  processes are merged into their master process row.
+- URLs are opened as `http://localhost:<port>` — HTTPS servers will need the
+  browser to handle the protocol mismatch.
+- Ad-hoc code signing is used; if you redistribute, re-sign or use your own
+  certificate (Launch at Login requires a stable app location).

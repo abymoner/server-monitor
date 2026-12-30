@@ -1,0 +1,117 @@
+# HANDOFF — Server Monitor
+
+Notes for developers/agents continuing this project.
+
+## Stack decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Language/UI | Swift + AppKit, no SwiftUI | Lightest native option; SwiftUI adds runtime weight |
+| No Xcode | `swiftc` from Command Line Tools + hand-built `.app` bundle + `Info.plist` | Brief forbids full Xcode; CLT is enough |
+| No Dock icon | `LSUIElement` in Info.plist + `setActivationPolicy(.accessory)` | Belt-and-braces accessory app |
+| Tray menu | `NSStatusItem` + `NSMenu` rebuilt on `menuWillOpen` | iStat-style dropdown; no polling timer → idle-cheap |
+| Detection | `lsof -iTCP -sTCP:LISTEN` + `ps` (pcpu/rss/command) | Read-only, no deps, ~2 subprocesses/refresh |
+| Type icons | SF Symbols (vector) per `ServerType.symbolName` | Brief asked for SVG-like icons; SF Symbols are native vectors |
+| Tray glyph | Programmatic template `NSImage` (StatusIcon.swift) | No asset files, auto light/dark tinting |
+| Kill safety | `NSAlert` confirmation → SIGTERM → SIGKILL after 2.5 s | User requirement |
+| Launch at Login | `SMAppService.mainApp` (macOS 13+) | Official API; needs ad-hoc signed stable bundle |
+| Signing | ad-hoc (`codesign -s -`) in build.sh | Required for SMAppService; redistribute with real cert |
+
+## Task list
+
+- [x] **Task 1 — Scaffold & build**: `build.sh` compiles `Sources/*.swift` with
+  `swiftc -O` targeting macOS 13, assembles `build/ServerMonitor.app`
+  (Info.plist with `LSUIElement`), ad-hoc signs.
+- [x] **Task 2 — Detection engine**: `Sources/ServerScanner.swift` — lsof parse
+  (pid → ports), batched ps for CPU/RSS/command, `ServerType.classify` from
+  command line, sorted by port. Skips pid ≤ 1 and own pid.
+- [x] **Task 3 — Tray UI**: `Sources/AppDelegate.swift` + `Sources/StatusIcon.swift` —
+  status item, menu rebuilt on open, per-server rows (icon, bold type,
+  ports, CPU/RAM), submenu per server.
+- [x] **Task 4 — Actions**: open-in-browser (per port, via `NSWorkspace`),
+  kill **with confirmation alert** (SIGTERM then SIGKILL fallback),
+  Launch at Login toggle (SMAppService), Refresh, Quit.
+- [x] **Task 5 — Test mode**: `--scan` CLI flag prints detected servers,
+  exits without GUI (used for headless verification).
+- [x] **Task 6 — Docs**: README.md (user) + HANDOFF.md (this file).
+- [x] **Task 7 — About popup**: "About Server Monitor" menu item → NSAlert
+  with title, tagline, author/year/version. Same activate-then-modal pattern
+  as the kill confirmation (accessory app needs foreground for visible alerts).
+  `StatusIcon.make(size:)` was parameterized for scalable glyph drawing.
+- [x] **Task 10 — Custom app icon**: `resources/server-svgrepo-com.svg` is
+  rasterized at build time by `scripts/make_icns.swift` (NSImage loads SVG
+  natively → crisp at every size) into a standard `.iconset`, packed with
+  `iconutil` into `Contents/Resources/ServerMonitor.icns` +
+  `CFBundleIconFile` in Info.plist. The About popup uses the same icon.
+  If Finder shows a stale/generic icon, touch the bundle or restart Finder.
+- [x] **Task 9 — Page titles in submenu**: for node/python/apache/nginx, the
+  submenu's first item shows the HTML `<title>` of `http://localhost:port`.
+  Fetched lazily when the menu is built, `URLSession` (ephemeral, 2 s timeout),
+  regex `(?is)<title[^>]*>(.*?)</title>`, whitespace-collapsed + 80-char cap,
+  cached per port for 60 s (`titleCache`, `titleTTL`). Failures show
+  "Page: (no title)"; non-HTTP types get no such item. Item title updates
+  live while the menu is open.
+- [x] **Task 8 — SVG icons + ordering**: `resources/*` (Node, Python, Bun,
+  Deno, Java, Apache, Nginx, database) are copied into the bundle by build.sh
+  and loaded per `ServerType.iconName` (SF Symbol fallback kept). All icons
+  are SVG (deno uses `Deno_Logo_2024.svg`). Sorting is now
+  `type.sortOrder` (Node 0, Python 1, Apache 2, Nginx 3, MySQL 4, others 5),
+  then port, then pid. Database icon also used for PostgreSQL/Redis.
+
+## Build & test
+
+```bash
+./build.sh
+build/ServerMonitor.app/Contents/MacOS/ServerMonitor --scan   # headless check
+open build/ServerMonitor.app                                  # run for real
+```
+
+Test detection with: `python3 -m http.server 8123 &` then `--scan`.
+
+## Architecture
+
+```
+Sources/
+  main.swift           entry point; --scan mode; accessory policy; app.run()
+  ServerScanner.swift  ServerType (names, SF Symbols, classify) + ServerInfo + lsof/ps scan
+  AppDelegate.swift    NSStatusItem menu, rebuild-on-open, open/kill/login actions
+  StatusIcon.swift     programmatic template menu-bar glyph
+build.sh               swiftc → .app bundle → ad-hoc codesign
+```
+
+## Gotchas / things to know
+
+- Menu is **only rebuilt when opened** (`menuWillOpen`). There is no polling
+  timer — intentional, for low RAM/CPU. If live-updating-while-open is ever
+  wanted, add a timer that calls `rebuildMenu()` only while `menu` has a
+  superitem/open state, and be aware rebuilding closes an open menu.
+- `NSApp.activate` is used before alert modals so confirmation dialogs are
+  visible for an accessory app; activation policy is restored to `.accessory`
+  right after.
+- `lsof` output parsing assumes whitespace-split columns and port after the
+  last `:` (handles `*:3000`, `127.0.0.1:5173`, `[::1]:8080`). Header line is
+  dropped implicitly (its PID field isn't an integer).
+- Multi-port processes produce one row with multiple ports and one Open item
+  per port.
+- **Master/worker dedup**: apache/nginx fork workers that inherit the listening
+  socket, so lsof reports many PIDs per port. The scanner fetches `ppid` from
+  ps and drops any child whose parent also listens on a shared port (fixpoint
+  loop), keeping one row per service (the master). Killing the master takes
+  the workers down with it.
+- Kill uses POSIX `kill(pid, sig)`; SIGKILL escalation only if `kill(pid,0)`
+  still succeeds after 2.5 s.
+- Launch at Login registers the **app bundle path** — moving/deleting the
+  bundle silently removes the login item.
+- Only TCP listeners. Unix-socket dev servers (e.g. some gunicorn setups) are
+  not detected.
+- System daemons under `/usr/libexec/` and `/System/Library/` are filtered
+  out of the list (rapportd, ControlCenter, …); app servers under
+  `/Applications` and user-run processes are kept.
+
+## Suggested next steps (not yet done)
+
+- Optional periodic auto-refresh while menu is open (currently on-open only)
+- Filter/hide-list preference (e.g. ignore system daemons)
+- HTTPS port detection hint (443/8443 → open with https://)
+- Proper signing certificate + notarization for distribution
+- Unit tests for lsof/ps parsing (feed fixture strings)
