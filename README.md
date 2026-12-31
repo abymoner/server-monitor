@@ -14,10 +14,23 @@ or kill them.
 - macOS 13 (Ventura) or newer
 - To build: Xcode Command Line Tools only (`xcode-select --install`)
 
+## Install
+
+The easiest way is the DMG (built by `./build.sh` as
+`build/ServerMonitor-1.0.0.dmg`):
+
+1. Double-click the DMG to mount it.
+2. Drag **ServerMonitor** onto the **Applications** alias.
+3. Eject the DMG and launch Server Monitor from Launchpad or
+   `/Applications/Server Monitor.app`.
+
+The app is ad-hoc signed: on first launch macOS may ask you to confirm
+(it's not notarized). Right-click → Open once to allow it.
+
 ## Build & Run
 
 ```bash
-./build.sh          # compiles and packages build/ServerMonitor.app
+./build.sh          # compiles build/ServerMonitor.app and packages build/ServerMonitor-1.0.0.dmg
 open build/ServerMonitor.app
 ```
 

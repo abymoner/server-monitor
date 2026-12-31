@@ -65,6 +65,12 @@ Notes for developers/agents continuing this project.
   previously did not build — `terminate(pid:)` used `_signal.kill(pid, SIGTERM)`
   which the current toolchain cannot resolve even with `import Darwin`;
   changed to plain `kill(pid, SIGTERM)` (POSIX, same semantics).
+- [x] **DMG installer** (Refs #3): `scripts/make_dmg.sh` (called by
+  `build.sh`) packages `build/ServerMonitor.app` into
+  `build/ServerMonitor-1.0.0.dmg` with `hdiutil create -format UDZO`
+  (zero extra dependencies) — layout: the app + an `Applications`
+  symlink so users can drag-install, then ad-hoc signs the DMG
+  (`codesign -s -`) and verifies it mounts with the expected layout.
 - [x] **Server count badge on the tray icon** (Refs #1): the detected server
   count is shown as the status item **title** next to the glyph
   (`button.title = " \(count)"`, `imagePosition = .imageLeading`,
@@ -81,7 +87,7 @@ Notes for developers/agents continuing this project.
 ## Build & test
 
 ```bash
-./build.sh
+./build.sh             # builds build/ServerMonitor.app + build/ServerMonitor-1.0.0.dmg
 build/ServerMonitor.app/Contents/MacOS/ServerMonitor --scan   # headless check
 open build/ServerMonitor.app                                  # run for real
 ```
@@ -96,7 +102,8 @@ Sources/
   ServerScanner.swift  ServerType (names, SF Symbols, classify) + ServerInfo + lsof/ps scan
   AppDelegate.swift    NSStatusItem menu, rebuild-on-open, open/kill/login actions
   StatusIcon.swift     programmatic template menu-bar glyph
-build.sh               swiftc → .app bundle → ad-hoc codesign
+build.sh               swiftc → .app bundle → ad-hoc codesign → scripts/make_dmg.sh
+scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil UDZO → ad-hoc sign → mount-verify
 ```
 
 ## Gotchas / things to know
@@ -136,6 +143,20 @@ build.sh               swiftc → .app bundle → ad-hoc codesign
   blob, and small drawn digits become illegible at the 18pt menu-bar size.
   Numeric status is therefore shown as the status item **title** next to the
   glyph (the menu bar tints the title like the glyph), not drawn into the image.
+- **DMG packaging (`scripts/make_dmg.sh`)**: `hdiutil create -srcfolder`
+  copies the staging tree, so the app's extended attributes/ACLs never
+  leak into the image (`xattr -cr` on the staging dir before). The DMG is
+  UDZO-compressed and ad-hoc signed; the app inside keeps its own signature.
+  A plain layout (app + `Applications` symlink) is used — no .DS_Store
+  icon positioning; the bundle's `CFBundleIconFile` gives Finder the custom
+  icon. `hdiutil` prints a deprecation warning on recent macOS (suggests
+  `diskutil image create/attach`); it's harmless and the script still
+  works. Verification: after attach, the mount point is parsed out of
+  `hdiutil attach -plist` with sed (plutil's `raw` output has no `-`
+  stdout target on this macOS), then the app dir + Applications symlink
+  are asserted before detach. If a mount fails to detach (e.g. killed
+  mid-run), leftover `/Volumes/ServerMonitor*` volumes can accumulate —
+  detach them with `hdiutil detach` / `diskutil eject`.
 - **NSImage handler contexts are flipped**: an `NSImage(size:flipped:drawingHandler:)`
   renders its handler output flipped, so bitmap pixels drawn inside the handler
   have their rows reversed relative to the canvas (map `canvasY = height - 1 - y`).

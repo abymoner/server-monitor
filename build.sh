@@ -51,6 +51,9 @@ PLIST
 # Ad-hoc signature so Launch at Login (SMAppService) and macOS trust work.
 codesign --force --sign - "$APP"
 
+# Package the app into a drag-install .dmg (server-monitor-1.0.0.dmg).
+bash scripts/make_dmg.sh
+
 echo "Built $APP"
 echo "Run:  open $APP"
 echo "Test: $APP/Contents/MacOS/$APP_NAME --scan"
