@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func rebuildMenu() {
         let servers = scanner.scan()
+        statusItem.button?.image = servers.isEmpty ? StatusIcon.make() : StatusIcon.make(badge: servers.count)
         menu.removeAllItems()
 
         // Header

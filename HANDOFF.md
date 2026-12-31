@@ -65,6 +65,18 @@ Notes for developers/agents continuing this project.
   previously did not build — `terminate(pid:)` used `_signal.kill(pid, SIGTERM)`
   which the current toolchain cannot resolve even with `import Darwin`;
   changed to plain `kill(pid, SIGTERM)` (POSIX, same semantics).
+- [x] **Server count badge on the tray icon** (Refs #1): `StatusIcon.make(size:template:badge:)`
+  draws a small filled bubble in the top-right corner with the detected server
+  count punched out of it. The count comes from the latest scanner result and
+  the icon is redrawn on every menu rebuild (`rebuildMenu` in AppDelegate),
+  which is the only place the scanner runs — no polling timer, no extra
+  subprocess calls. Badge is hidden when 0 servers are detected.
+  Implementation notes (gotchas below): the glyph is a template image, so the
+  badge is drawn in the same tint color as the glyph (a black circle + white
+  digits would collapse into one blob under template tinting); the digits are
+  punched out by rendering them into a mask bitmap and clearing the canvas
+  pixels where the mask is white (the mask bitmap is drawn flipped inside the
+  NSImage handler, so the clear uses `canvasY = h - 1 - y`).
 
 ## Build & test
 
@@ -118,6 +130,17 @@ build.sh               swiftc → .app bundle → ad-hoc codesign
 - System daemons under `/usr/libexec/` and `/System/Library/` are filtered
   out of the list (rapportd, ControlCenter, …); app servers under
   `/Applications` and user-run processes are kept.
+- **Template images tint everything opaque**: macOS renders every opaque pixel
+  of a template `NSImage` as the menu-bar tint color, so a two-color badge
+  (dark circle + light digits) collapses into one blob. The count badge is
+  therefore drawn in the glyph's own color with the digits *punched out*
+  (transparent), which keeps them legible on any menu-bar background.
+- **NSImage handler contexts are flipped**: an `NSImage(size:flipped:drawingHandler:)`
+  renders its handler output flipped, so a mask bitmap drawn inside the handler
+  has its rows reversed relative to the canvas. When clearing canvas pixels
+  from a mask, map `canvasY = height - 1 - maskY`. Also, `lockFocus` can
+  produce an `NSCGImageSnapshotRep` (no pixel buffer) — build the mask with an
+  explicit `NSBitmapImageRep` instead.
 
 ## Suggested next steps (not yet done)
 
