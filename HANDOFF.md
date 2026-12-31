@@ -64,8 +64,8 @@ Notes for developers/agents continuing this project.
   then port, then pid. Database icon also used for PostgreSQL/Redis.
 - [x] **Server-row icons rendered from PNG** (Refs #6): menu rows used to load
   the SVG directly (`NSImage(contentsOf:)`), which yields an SVG-only image
-  with no bitmap rep — it can render blank in some drawing contexts, which is
-  what the owner's screenshot showed. `build.sh` now runs
+  with no bitmap rep — it can render blank in some drawing contexts.
+  `build.sh` now runs
   `scripts/make_icons.swift` (rasterizes every `resources/*.svg` to a 32x32
   PNG next to the SVG, same bitmap-rep path as `make_icns.swift`), the app
   loads the bundled PNGs, and the SVGs are no longer copied into the bundle.
@@ -208,12 +208,16 @@ scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil
   build bitmaps with an explicit `NSBitmapImageRep` instead.
 - **SVG-only NSImages can render blank in menus**: an `NSImage` loaded straight
   from an `.svg` file has only an `_NSSVGImageRep` (no bitmap rep). Menu-row
-  drawing can then render nothing even though the image is valid (the owner's
-  screenshot showed blank rows). Fix: rasterize to PNG at build time
-  (`scripts/make_icons.swift`, same approach as `make_icns.swift`) and load the
-  PNG — the bitmap rep is always present. Keep the SVGs in `resources/` as the
-  source of truth; the generated PNGs are committed, so re-run `./build.sh`
-  after editing an SVG to refresh them.
+  drawing can then render nothing even though the image is valid. Fix:
+  rasterize to PNG at build time (`scripts/make_icons.swift`, same approach as
+  `make_icns.swift`) and load the PNG — the bitmap rep is always present. Keep
+  the SVGs in `resources/` as the source of truth; the generated PNGs are
+  committed, so re-run `./build.sh` after editing an SVG to refresh them.
+  Note: on the owner's machine (macOS 27.3, build 26C62) AppKit renders *no*
+  `NSMenuItem.image` at all — even plain SF Symbols and system menus show no
+  icons — so the PNG fix cannot be visually verified there; the pipeline was
+  verified headlessly instead (every bundled PNG loads and draws non-blank
+  pixels in the row's drawing context). Window images render normally.
 
 ## Suggested next steps (not yet done)
 
