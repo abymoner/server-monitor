@@ -11,7 +11,7 @@ Notes for developers/agents continuing this project.
 | No Dock icon | `LSUIElement` in Info.plist + `setActivationPolicy(.accessory)` | Belt-and-braces accessory app |
 | Tray menu | `NSStatusItem` + `NSMenu` rebuilt on `menuWillOpen` | iStat-style dropdown; no polling timer → idle-cheap |
 | Detection | `lsof -iTCP -sTCP:LISTEN` + `ps` (pcpu/rss/command) | Read-only, no deps, ~2 subprocesses/refresh |
-| Type icons | Bundled SVG per `ServerType.iconName`, generic `server-svgrepo-com.svg` fallback; SF Symbols only if the file is missing | Brief asked for SVG icons; SF Symbols kept as last resort |
+| Type icons | Bundled 32x32 PNG per `ServerType.iconName`, rasterized from the per-type SVG at build time (`scripts/make_icons.swift`); generic `server-svgrepo-com.png` fallback; SF Symbols only if the file is missing | Menu rows need a bitmap rep (an SVG-only NSImage can render blank); SVG stays the source of truth in `resources/` |
 | Tray glyph | Programmatic template `NSImage` (StatusIcon.swift) | No asset files, auto light/dark tinting |
 | Kill safety | `NSAlert` confirmation → SIGTERM → SIGKILL after 2.5 s | User requirement |
 | Launch at Login | `SMAppService.mainApp` (macOS 13+) | Official API; needs ad-hoc signed stable bundle |
@@ -44,6 +44,9 @@ Notes for developers/agents continuing this project.
   `iconutil` into `Contents/Resources/ServerMonitor.icns` +
   `CFBundleIconFile` in Info.plist. The About popup uses the same icon.
   If Finder shows a stale/generic icon, touch the bundle or restart Finder.
+  (The same SVG is also rasterized to a 32x32 PNG by `scripts/make_icons.swift`
+  for the generic server row icon — the two scripts share the SVG source but
+  produce different bundles: `.icns` for the app, `.png` for menu rows.)
 - [x] **Task 9 — Page titles in submenu**: for node/python/apache/nginx, the
   submenu's first item shows the HTML `<title>` of `http://localhost:port`.
   Fetched lazily when the menu is built, `URLSession` (ephemeral, 2 s timeout),
@@ -52,18 +55,31 @@ Notes for developers/agents continuing this project.
   "Page: (no title)"; non-HTTP types get no such item. Item title updates
   live while the menu is open.
 - [x] **Task 8 — SVG icons + ordering**: `resources/*` (Node, Python, Bun,
-  Deno, Java, Apache, Nginx, database) are copied into the bundle by build.sh
-  and loaded per `ServerType.iconName` (SF Symbol fallback kept). All icons
-  are SVG (deno uses `Deno_Logo_2024.svg`). Sorting is now
+  Deno, Java, Apache, Nginx, database) are rasterized to 32x32 PNGs at build
+  time (`scripts/make_icons.swift`) and loaded per `ServerType.iconName`
+  (SF Symbol fallback kept). The SVGs stay the source of truth in
+  `resources/` (deno uses `Deno_Logo_2024.svg`); only the PNGs ship in the
+  bundle (see the #6 fix below for why). Sorting is now
   `type.sortOrder` (Node 0, Python 1, Apache 2, Nginx 3, MySQL 4, others 5),
   then port, then pid. Database icon also used for PostgreSQL/Redis.
+- [x] **Server-row icons rendered from PNG** (Refs #6): menu rows used to load
+  the SVG directly (`NSImage(contentsOf:)`), which yields an SVG-only image
+  with no bitmap rep — it can render blank in some drawing contexts, which is
+  what the owner's screenshot showed. `build.sh` now runs
+  `scripts/make_icons.swift` (rasterizes every `resources/*.svg` to a 32x32
+  PNG next to the SVG, same bitmap-rep path as `make_icns.swift`), the app
+  loads the bundled PNGs, and the SVGs are no longer copied into the bundle.
+  The generated PNGs are committed so the source of truth and the shipped
+  bytes stay in sync; re-run `./build.sh` after editing an SVG. SF Symbols
+  (`symbolName`) remain the last-resort fallback.
 - [x] **Generic fallback icon for every server type** (Refs #5): every row
   starts with the icon of its server type from `resources/`. Types without a
   dedicated SVG (ruby, php, docker, unknown, …) fall back to the generic
-  `server-svgrepo-com.svg`; SF Symbols (`symbolName`) remain only as a last
-  resort if the generic file is missing from the bundle. `ServerType.iconName`
-  is now non-optional and its switch is exhaustive (no `default`), so a new
-  `ServerType` case must pick an icon at compile time.
+  `server-svgrepo-com` (SVG source, PNG shipped); SF Symbols (`symbolName`)
+  remain only as a last resort if the generic file is missing from the
+  bundle. `ServerType.iconName` is now non-optional and its switch is
+  exhaustive (no `default`), so a new `ServerType` case must pick an icon at
+  compile time.
 - [x] **GitHub repo link in About dialog** (Refs #2): the "About Server Monitor"
   alert gained a first button **GitHub Repository** (plus the usual Close).
   Clicking it opens `https://github.com/abymoner/server-monitor` via
@@ -110,6 +126,7 @@ Sources/
   AppDelegate.swift    NSStatusItem menu, rebuild-on-open, open/kill/login actions
   StatusIcon.swift     programmatic template menu-bar glyph
 build.sh               swiftc → .app bundle → ad-hoc codesign → scripts/make_dmg.sh
+scripts/make_icons.swift  resources/*.svg → 32x32 PNGs next to the SVGs (menu-row icons)
 scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil UDZO → ad-hoc sign → mount-verify
 ```
 
@@ -169,6 +186,14 @@ scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil
   have their rows reversed relative to the canvas (map `canvasY = height - 1 - y`).
   Also, `lockFocus` can produce an `NSCGImageSnapshotRep` (no pixel buffer) —
   build bitmaps with an explicit `NSBitmapImageRep` instead.
+- **SVG-only NSImages can render blank in menus**: an `NSImage` loaded straight
+  from an `.svg` file has only an `_NSSVGImageRep` (no bitmap rep). Menu-row
+  drawing can then render nothing even though the image is valid (the owner's
+  screenshot showed blank rows). Fix: rasterize to PNG at build time
+  (`scripts/make_icons.swift`, same approach as `make_icns.swift`) and load the
+  PNG — the bitmap rep is always present. Keep the SVGs in `resources/` as the
+  source of truth; the generated PNGs are committed, so re-run `./build.sh`
+  after editing an SVG to refresh them.
 
 ## Suggested next steps (not yet done)
 

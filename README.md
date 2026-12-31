@@ -50,7 +50,8 @@ Click the tray icon to open the list. Each server row shows:
 
 - **Icon + type** — bundled icons for Node.js, Python, Bun, Deno, Java,
   Apache, Nginx and databases (MySQL/PostgreSQL/Redis); everything else gets
-  the generic server icon (SF Symbols only if that file is missing)
+  the generic server icon (rasterized from SVG at build time; SF Symbols only
+  if that file is missing)
 - **Ordered list** — Node, Python, Apache, Nginx, MySQL first, everything else after
 - **URL:port** — e.g. `localhost:3000`
 - **CPU % and RAM usage**
@@ -81,8 +82,10 @@ Detection uses two cheap system calls per refresh:
 2. `ps -p <pids> -o pid,pcpu,rss,command` → CPU, memory and command line
 
 The command line is matched against known server signatures to pick the type
-and icon. Nothing is installed on your servers — it's read-only observation
-plus explicit, confirmed kill actions.
+and icon. Each type's SVG icon is rasterized to a 32x32 PNG at build time and
+bundled as such — a real bitmap rep, so menu rows always draw it (an SVG-only
+NSImage can render blank in some contexts). Nothing is installed on your
+servers — it's read-only observation plus explicit, confirmed kill actions.
 
 The tray icon carries the current server count next to the glyph. It is
 refreshed whenever the menu is rebuilt (i.e. each time you open it or hit
