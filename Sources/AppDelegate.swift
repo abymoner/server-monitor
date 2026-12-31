@@ -88,14 +88,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func serverItem(for server: ServerInfo) -> NSMenuItem {
         let item = NSMenuItem()
 
-        // Icon: bundled file (dedicated per type, generic server icon otherwise),
-        // SF Symbol only as a last resort if the file is missing from the bundle.
+        // Icon: bundled PNG (rasterized from the per-type SVG at build time,
+        // 32x32 for crisp 16pt rows), generic server icon for types without a
+        // dedicated SVG. SF Symbol only as a last resort if the file is
+        // missing from the bundle. The PNG has a real bitmap rep, so menu
+        // drawing always renders it (an SVG-only NSImage can render blank).
         let iconFile = NSString(string: server.type.iconName)
         if let url = Bundle.main.url(forResource: iconFile.deletingPathExtension,
                                      withExtension: iconFile.pathExtension),
-           let svg = NSImage(contentsOf: url) {
-            svg.size = NSSize(width: 16, height: 16)
-            item.image = svg
+           let icon = NSImage(contentsOf: url) {
+            icon.size = NSSize(width: 16, height: 16)
+            item.image = icon
         } else {
             let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
             if let image = NSImage(systemSymbolName: server.type.symbolName, accessibilityDescription: server.type.displayName)?

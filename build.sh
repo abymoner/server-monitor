@@ -16,9 +16,13 @@ swiftc -O \
   Sources/*.swift \
   -o "$APP/Contents/MacOS/$APP_NAME"
 
-# Bundle the server-type icons (svg preferred; raster like jpg also supported).
+# Bundle the server-type icons. The SVGs are rasterized to 32x32 PNGs at
+# build time (menu rows draw a bitmap rep; an SVG-only NSImage can render
+# blank), so only the PNGs ship in the bundle.
 if [ -d resources ]; then
-  cp resources/* "$APP/Contents/Resources/"
+  swiftc -O scripts/make_icons.swift -o build/make_icons
+  build/make_icons resources
+  cp resources/*.png "$APP/Contents/Resources/"
 fi
 
 # App icon: rasterize server-svgrepo-com.svg → .icns (no Xcode needed).
