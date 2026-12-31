@@ -19,7 +19,11 @@ or kill them.
 The easiest way is the DMG (built by `./build.sh` as
 `build/ServerMonitor-1.0.0.dmg`):
 
-1. Double-click the DMG to mount it.
+1. Double-click the DMG to mount it. The DMG carries the app icon as a
+   hidden `.VolumeIcon.icns` and requests a custom volume icon via
+   `SetFile -a C` (Refs #7). On some macOS configurations Finder may still
+   show the generic volume icon; the icon file is present and the request is
+   best-effort.
 2. Drag **ServerMonitor** onto the **Applications** alias.
 3. Eject the DMG and launch Server Monitor from Launchpad or
    `/Applications/Server Monitor.app`.
