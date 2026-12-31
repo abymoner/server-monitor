@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func terminate(pid: Int32) {
         // Graceful first, force after 2.5 s if still alive.
-        _signal.kill(pid, SIGTERM)
+        kill(pid, SIGTERM)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             if kill(pid, 0) == 0 {
                 kill(pid, SIGKILL)
