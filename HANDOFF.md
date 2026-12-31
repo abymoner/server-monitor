@@ -65,18 +65,18 @@ Notes for developers/agents continuing this project.
   previously did not build — `terminate(pid:)` used `_signal.kill(pid, SIGTERM)`
   which the current toolchain cannot resolve even with `import Darwin`;
   changed to plain `kill(pid, SIGTERM)` (POSIX, same semantics).
-- [x] **Server count badge on the tray icon** (Refs #1): `StatusIcon.make(size:template:badge:)`
-  draws a small filled bubble in the top-right corner with the detected server
-  count punched out of it. The count comes from the latest scanner result and
-  the icon is redrawn on every menu rebuild (`rebuildMenu` in AppDelegate),
-  which is the only place the scanner runs — no polling timer, no extra
-  subprocess calls. Badge is hidden when 0 servers are detected.
-  Implementation notes (gotchas below): the glyph is a template image, so the
-  badge is drawn in the same tint color as the glyph (a black circle + white
-  digits would collapse into one blob under template tinting); the digits are
-  punched out by rendering them into a mask bitmap and clearing the canvas
-  pixels where the mask is white (the mask bitmap is drawn flipped inside the
-  NSImage handler, so the clear uses `canvasY = h - 1 - y`).
+- [x] **Server count badge on the tray icon** (Refs #1): the detected server
+  count is shown as the status item **title** next to the glyph
+  (`button.title = " \(count)"`, `imagePosition = .imageLeading`,
+  `monospacedDigitSystemFont(ofSize: 13, weight: .semibold)`), like the
+  reference menu-bar apps that show a large number beside their icon.
+  Updated in `rebuildMenu` (app launch + every menu open), which is the only
+  place the scanner runs — no polling timer, no extra subprocess calls. The
+  title is hidden when 0 servers are detected. The menu bar tints the title
+  like the glyph, so the digits stay crisp and legible at true menu-bar size
+  in light and dark mode, with no size limit. (An earlier iteration drew the
+  count into the glyph image as a tiny corner bubble; the owner found it
+  illegible at real size — see the gotcha below about template images.)
 
 ## Build & test
 
@@ -131,16 +131,16 @@ build.sh               swiftc → .app bundle → ad-hoc codesign
   out of the list (rapportd, ControlCenter, …); app servers under
   `/Applications` and user-run processes are kept.
 - **Template images tint everything opaque**: macOS renders every opaque pixel
-  of a template `NSImage` as the menu-bar tint color, so a two-color badge
-  (dark circle + light digits) collapses into one blob. The count badge is
-  therefore drawn in the glyph's own color with the digits *punched out*
-  (transparent), which keeps them legible on any menu-bar background.
+  of a template `NSImage` as the menu-bar tint color, so anything drawn *into*
+  the glyph image in two colors (dark circle + light digits) collapses into one
+  blob, and small drawn digits become illegible at the 18pt menu-bar size.
+  Numeric status is therefore shown as the status item **title** next to the
+  glyph (the menu bar tints the title like the glyph), not drawn into the image.
 - **NSImage handler contexts are flipped**: an `NSImage(size:flipped:drawingHandler:)`
-  renders its handler output flipped, so a mask bitmap drawn inside the handler
-  has its rows reversed relative to the canvas. When clearing canvas pixels
-  from a mask, map `canvasY = height - 1 - maskY`. Also, `lockFocus` can
-  produce an `NSCGImageSnapshotRep` (no pixel buffer) — build the mask with an
-  explicit `NSBitmapImageRep` instead.
+  renders its handler output flipped, so bitmap pixels drawn inside the handler
+  have their rows reversed relative to the canvas (map `canvasY = height - 1 - y`).
+  Also, `lockFocus` can produce an `NSCGImageSnapshotRep` (no pixel buffer) —
+  build bitmaps with an explicit `NSBitmapImageRep` instead.
 
 ## Suggested next steps (not yet done)
 

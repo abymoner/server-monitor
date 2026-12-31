@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = StatusIcon.make()
         menu.delegate = self
         rebuildMenu()
         statusItem.menu = menu
@@ -27,7 +26,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func rebuildMenu() {
         let servers = scanner.scan()
-        statusItem.button?.image = servers.isEmpty ? StatusIcon.make() : StatusIcon.make(badge: servers.count)
+        if let button = statusItem.button {
+            button.image = StatusIcon.make()
+            button.imagePosition = .imageLeading
+            if servers.isEmpty {
+                button.title = ""
+            } else {
+                // The count sits in the status item title next to the glyph, the
+                // way the reference menu-bar apps show numeric status: large bold
+                // digits that the menu bar tints, always legible on light/dark bars.
+                button.title = " \(servers.count)"
+                button.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+            }
+        }
         menu.removeAllItems()
 
         // Header

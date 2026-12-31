@@ -21,9 +21,9 @@ or kill them.
 open build/ServerMonitor.app
 ```
 
-The icon (a small server-rack glyph) appears in the menu bar with a small
-badge showing the number of detected servers (hidden when none are running).
-Click it to see your running servers, iStat-Menu style.
+The icon (a small server-rack glyph) appears in the menu bar next to the
+number of detected servers (hidden when none are running). Click it to see
+your running servers, iStat-Menu style.
 
 Headless test mode (no GUI, prints what the scanner sees):
 
@@ -70,8 +70,8 @@ The command line is matched against known server signatures to pick the type
 and icon. Nothing is installed on your servers — it's read-only observation
 plus explicit, confirmed kill actions.
 
-The tray icon carries a small badge with the current server count. It is
-redrawn whenever the menu is rebuilt (i.e. each time you open it or hit
+The tray icon carries the current server count next to the glyph. It is
+refreshed whenever the menu is rebuilt (i.e. each time you open it or hit
 Refresh Now), so no background timer or extra system calls are needed.
 
 ## Notes & limitations
