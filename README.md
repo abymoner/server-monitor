@@ -53,6 +53,7 @@ Menu extras:
 - **Launch at Login** — toggles auto-start via the official macOS login-item API
 - **Refresh Now** (⌘R) — re-scan immediately (the list also refreshes every time you open it)
 - **About Server Monitor** — credits popup with the app icon (Abym, 2026, v1.0)
+  and a **GitHub Repository** button that opens the project repo in your browser
 
 The app bundle carries a custom icon generated from `resources/server-svgrepo-com.svg`.
 - **Quit** (⌘Q)

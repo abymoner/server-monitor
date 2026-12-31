@@ -185,9 +185,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
            let icon = NSImage(contentsOf: url) {
             alert.icon = icon
         }
+        alert.addButton(withTitle: "GitHub Repository")
+        alert.addButton(withTitle: "Close")
         NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        let response = alert.runModal()
         NSApp.setActivationPolicy(.accessory)
+        if response == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(URL(string: "https://github.com/abymoner/server-monitor")!)
+        }
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

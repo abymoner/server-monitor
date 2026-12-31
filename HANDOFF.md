@@ -57,6 +57,14 @@ Notes for developers/agents continuing this project.
   are SVG (deno uses `Deno_Logo_2024.svg`). Sorting is now
   `type.sortOrder` (Node 0, Python 1, Apache 2, Nginx 3, MySQL 4, others 5),
   then port, then pid. Database icon also used for PostgreSQL/Redis.
+- [x] **GitHub repo link in About dialog** (Refs #2): the "About Server Monitor"
+  alert gained a first button **GitHub Repository** (plus the usual Close).
+  Clicking it opens `https://github.com/abymoner/server-monitor` via
+  `NSWorkspace.shared.open`. Same activate-then-modal pattern as the other
+  alerts (accessory app needs foreground for visible alerts). Note: the repo
+  previously did not build — `terminate(pid:)` used `_signal.kill(pid, SIGTERM)`
+  which the current toolchain cannot resolve even with `import Darwin`;
+  changed to plain `kill(pid, SIGTERM)` (POSIX, same semantics).
 
 ## Build & test
 
@@ -104,6 +112,9 @@ build.sh               swiftc → .app bundle → ad-hoc codesign
   bundle silently removes the login item.
 - Only TCP listeners. Unix-socket dev servers (e.g. some gunicorn setups) are
   not detected.
+- `_signal.kill(pid, sig)` does not compile on recent Swift toolchains even
+  with `import Darwin` (symbol no longer resolvable). Use the POSIX global
+  `kill(pid, sig)` from Darwin instead — same semantics, always works.
 - System daemons under `/usr/libexec/` and `/System/Library/` are filtered
   out of the list (rapportd, ControlCenter, …); app servers under
   `/Applications` and user-run processes are kept.
