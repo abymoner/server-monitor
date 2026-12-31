@@ -14,7 +14,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = StatusIcon.make()
         menu.delegate = self
         rebuildMenu()
         statusItem.menu = menu
@@ -27,6 +26,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func rebuildMenu() {
         let servers = scanner.scan()
+        if let button = statusItem.button {
+            button.image = StatusIcon.make()
+            button.imagePosition = .imageLeading
+            if servers.isEmpty {
+                button.title = ""
+            } else {
+                // The count sits in the status item title next to the glyph, the
+                // way the reference menu-bar apps show numeric status: large bold
+                // digits that the menu bar tints, always legible on light/dark bars.
+                button.title = " \(servers.count)"
+                button.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+            }
+        }
         menu.removeAllItems()
 
         // Header
@@ -76,14 +88,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func serverItem(for server: ServerInfo) -> NSMenuItem {
         let item = NSMenuItem()
 
-        // Icon: bundled file first (svg/jpg), SF Symbol fallback.
-        let iconFile = server.type.iconName.map { NSString(string: $0) }
-        if let iconFile,
-           let url = Bundle.main.url(forResource: iconFile.deletingPathExtension,
+        // Icon: bundled PNG (rasterized from the per-type SVG at build time,
+        // 32x32 for crisp 16pt rows), generic server icon for types without a
+        // dedicated SVG. SF Symbol only as a last resort if the file is
+        // missing from the bundle. The PNG has a real bitmap rep, so menu
+        // drawing always renders it (an SVG-only NSImage can render blank).
+        let iconFile = NSString(string: server.type.iconName)
+        if let url = Bundle.main.url(forResource: iconFile.deletingPathExtension,
                                      withExtension: iconFile.pathExtension),
-           let svg = NSImage(contentsOf: url) {
-            svg.size = NSSize(width: 16, height: 16)
-            item.image = svg
+           let icon = NSImage(contentsOf: url) {
+            icon.size = NSSize(width: 16, height: 16)
+            item.image = icon
         } else {
             let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
             if let image = NSImage(systemSymbolName: server.type.symbolName, accessibilityDescription: server.type.displayName)?
@@ -164,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func terminate(pid: Int32) {
         // Graceful first, force after 2.5 s if still alive.
-        _signal.kill(pid, SIGTERM)
+        kill(pid, SIGTERM)
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
             if kill(pid, 0) == 0 {
                 kill(pid, SIGKILL)
@@ -185,9 +200,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
            let icon = NSImage(contentsOf: url) {
             alert.icon = icon
         }
+        alert.addButton(withTitle: "GitHub Repository")
+        alert.addButton(withTitle: "Close")
         NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        let response = alert.runModal()
         NSApp.setActivationPolicy(.accessory)
+        if response == .alertFirstButtonReturn {
+            NSWorkspace.shared.open(URL(string: "https://github.com/abymoner/server-monitor")!)
+        }
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

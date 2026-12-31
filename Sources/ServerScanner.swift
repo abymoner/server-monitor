@@ -36,18 +36,21 @@ enum ServerType: String, CaseIterable {
         }
     }
 
-    /// Bundled icon file in resources/ (svg preferred), nil → fall back to SF Symbol.
-    var iconName: String? {
+    /// Bundled icon file: the 32x32 PNG rasterized from the per-type SVG at
+    /// build time (scripts/make_icons.swift). Types without a dedicated icon
+    /// fall back to the generic server icon; SF Symbols are only a last
+    /// resort if the generic file is missing from the bundle.
+    var iconName: String {
         switch self {
-        case .node:     return "nodejs-icon-svgrepo-com.svg"
-        case .python:   return "python-svgrepo-com.svg"
-        case .apache:   return "apache-svgrepo-com.svg"
-        case .nginx:    return "nginx-svgrepo-com.svg"
-        case .mysql, .postgres, .redis: return "database-svgrepo-com.svg"
-        case .bun:      return "bun.svg"
-        case .deno:     return "Deno_Logo_2024.svg"
-        case .java:     return "java-svgrepo-com.svg"
-        default:        return nil
+        case .node:     return "nodejs-icon-svgrepo-com.png"
+        case .python:   return "python-svgrepo-com.png"
+        case .apache:   return "apache-svgrepo-com.png"
+        case .nginx:    return "nginx-svgrepo-com.png"
+        case .mysql, .postgres, .redis: return "database-svgrepo-com.png"
+        case .bun:      return "bun.png"
+        case .deno:     return "Deno_Logo_2024.png"
+        case .java:     return "java-svgrepo-com.png"
+        case .ruby, .php, .docker, .unknown: return "server-svgrepo-com.png"
         }
     }
 

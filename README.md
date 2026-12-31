@@ -14,14 +14,31 @@ or kill them.
 - macOS 13 (Ventura) or newer
 - To build: Xcode Command Line Tools only (`xcode-select --install`)
 
+## Install
+
+The easiest way is the DMG (built by `./build.sh` as
+`build/ServerMonitor-1.0.0.dmg`):
+
+1. Double-click the DMG to mount it. The mounted volume carries the app
+   icon (staged as a hidden `.VolumeIcon.icns` and marked as a custom-icon
+   container with `SetFile -a C`), so Finder shows the ServerMonitor icon
+   for the volume (Refs #7).
+2. Drag **ServerMonitor** onto the **Applications** alias.
+3. Eject the DMG and launch Server Monitor from Launchpad or
+   `/Applications/Server Monitor.app`.
+
+The app is ad-hoc signed: on first launch macOS may ask you to confirm
+(it's not notarized). Right-click → Open once to allow it.
+
 ## Build & Run
 
 ```bash
-./build.sh          # compiles and packages build/ServerMonitor.app
+./build.sh          # compiles build/ServerMonitor.app and packages build/ServerMonitor-1.0.0.dmg
 open build/ServerMonitor.app
 ```
 
-The icon (a small server-rack glyph) appears in the menu bar. Click it to see
+The icon (a small server-rack glyph) appears in the menu bar next to the
+number of detected servers (hidden when none are running). Click it to see
 your running servers, iStat-Menu style.
 
 Headless test mode (no GUI, prints what the scanner sees):
@@ -35,7 +52,9 @@ build/ServerMonitor.app/Contents/MacOS/ServerMonitor --scan
 Click the tray icon to open the list. Each server row shows:
 
 - **Icon + type** — bundled icons for Node.js, Python, Bun, Deno, Java,
-  Apache, Nginx and databases (MySQL/PostgreSQL/Redis); SF Symbols for the rest
+  Apache, Nginx and databases (MySQL/PostgreSQL/Redis); everything else gets
+  the generic server icon (rasterized from SVG at build time; SF Symbols only
+  if that file is missing)
 - **Ordered list** — Node, Python, Apache, Nginx, MySQL first, everything else after
 - **URL:port** — e.g. `localhost:3000`
 - **CPU % and RAM usage**
@@ -53,6 +72,7 @@ Menu extras:
 - **Launch at Login** — toggles auto-start via the official macOS login-item API
 - **Refresh Now** (⌘R) — re-scan immediately (the list also refreshes every time you open it)
 - **About Server Monitor** — credits popup with the app icon (Abym, 2026, v1.0)
+  and a **GitHub Repository** button that opens the project repo in your browser
 
 The app bundle carries a custom icon generated from `resources/server-svgrepo-com.svg`.
 - **Quit** (⌘Q)
@@ -65,8 +85,14 @@ Detection uses two cheap system calls per refresh:
 2. `ps -p <pids> -o pid,pcpu,rss,command` → CPU, memory and command line
 
 The command line is matched against known server signatures to pick the type
-and icon. Nothing is installed on your servers — it's read-only observation
-plus explicit, confirmed kill actions.
+and icon. Each type's SVG icon is rasterized to a 32x32 PNG at build time and
+bundled as such — a real bitmap rep, so menu rows always draw it (an SVG-only
+NSImage can render blank in some contexts). Nothing is installed on your
+servers — it's read-only observation plus explicit, confirmed kill actions.
+
+The tray icon carries the current server count next to the glyph. It is
+refreshed whenever the menu is rebuilt (i.e. each time you open it or hit
+Refresh Now), so no background timer or extra system calls are needed.
 
 ## Notes & limitations
 
