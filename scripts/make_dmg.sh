@@ -34,14 +34,15 @@ fi
 # Strip macOS metadata (extended attributes/ACLs) so nothing leaks into the DMG.
 xattr -cr "$STAGING" 2>/dev/null || true
 
+# UDRW (read-write) is required for the custom volume icon: on read-only
+# images SetFile -a C fails with error -61, so the container bit is never
+# set and Finder keeps the generic disk icon. With UDRW the volume is
+# writable, the bit is set, and the change persists into the .dmg on detach.
 hdiutil create \
   -volname "ServerMonitor $VERSION" \
   -srcfolder "$STAGING/$DMG_ROOT" \
-  -ov -format UDZO \
+  -ov -format UDRW \
   "$DMG" >/dev/null
-
-# Ad-hoc sign the DMG itself (the app inside is already signed by build.sh).
-codesign --force --sign - "$DMG" >/dev/null 2>&1 || true
 
 # Verify the image mounts and carries the expected layout.
 ATTACH_OUT="$(hdiutil attach "$DMG" -nobrowse -plist 2>/dev/null)"
@@ -53,15 +54,33 @@ MOUNTED="$(printf '%s\n' "$ATTACH_OUT" | sed -n 's/.*<string>\(\/Volumes\/[^<]*\
 [ -f "$MOUNTED/.VolumeIcon.icns" ] || { echo "ERROR: DMG is missing the .VolumeIcon.icns" >&2; exit 1; }
 
 # Mark the volume root as a container so Finder reads .VolumeIcon.icns.
-# SetFile ships with the Command Line Tools; without it, Finder may still
-# fall back to the generic volume icon.
-if command -v SetFile >/dev/null 2>&1; then
-  SetFile -a C "$MOUNTED" >/dev/null 2>&1 || true
-else
-  echo "WARNING: SetFile not found — DMG will not have a custom volume icon" >&2
+# SetFile ships with the Command Line Tools. On a UDRW image the container
+# bit is persisted into the .dmg when the volume is detached, so the final
+# image carries the custom icon. (This is why the image is UDRW, not UDZO:
+# on read-only images SetFile fails with error -61 and Finder shows the
+# generic disk icon.)
+if ! command -v SetFile >/dev/null 2>&1; then
+  echo "ERROR: SetFile not found (Command Line Tools) — the DMG would have no custom volume icon" >&2
+  exit 1
+fi
+if ! SetFile -a C "$MOUNTED"; then
+  echo "ERROR: SetFile -a C failed on the mounted volume — the DMG would have no custom volume icon" >&2
+  exit 1
 fi
 
 hdiutil detach "$MOUNTED" -quiet
 MOUNTED=""
+
+# Ad-hoc sign the DMG itself (the app inside is already signed by build.sh).
+# Done after detach so the signature covers the final committed image bytes
+# (UDRW commits pending volume changes back into the .dmg on detach). The
+# detach (and SetFile) leaves com.apple.FinderInfo/MACL/Provenance xattrs on
+# the file, which codesign rejects ("resource fork, Finder information, or
+# similar detritus not allowed") — strip them first.
+xattr -c "$DMG" 2>/dev/null || true
+if ! codesign --force --sign - "$DMG"; then
+  echo "ERROR: codesign failed on the packaged DMG" >&2
+  exit 1
+fi
 
 echo "Wrote $DMG ($(du -h "$DMG" | cut -f1))"

@@ -90,12 +90,17 @@ Notes for developers/agents continuing this project.
   changed to plain `kill(pid, SIGTERM)` (POSIX, same semantics).
 - [x] **DMG installer** (Refs #3): `scripts/make_dmg.sh` (called by
   `build.sh`) packages `build/ServerMonitor.app` into
-  `build/ServerMonitor-1.0.0.dmg` with `hdiutil create -format UDZO`
-  (zero extra dependencies) — layout: the app + an `Applications`
-  symlink so users can drag-install, then ad-hoc signs the DMG
-  (`codesign -s -`) and verifies it mounts with the expected layout.
-  Stages the app icon as `.VolumeIcon.icns` in the DMG root and runs
-  `SetFile -a C` on the mount to request a custom volume icon (Refs #7).
+  `build/ServerMonitor-1.0.0.dmg` with `hdiutil create -format UDRW`
+  (read-write; zero extra dependencies) — layout: the app + an `Applications`
+  symlink so users can drag-install, then verifies it mounts with the
+  expected layout, runs `SetFile -a C` on the mount, detaches (which commits
+  the container bit into the image), strips the xattrs the detach leaves on
+  the file, and ad-hoc signs the DMG (`codesign -s -`). Stages the app icon
+  as `.VolumeIcon.icns` in the DMG root so Finder shows the app icon on the
+  mounted volume (Refs #7). UDRW is required because `SetFile -a C` fails
+  with error `-61` (Write Permissions Error) on read-only UDZO images, so the
+  container bit is never set and Finder keeps the generic disk icon; on UDRW
+  the write succeeds and the custom icon persists into the final `.dmg`.
 - [x] **Server count badge on the tray icon** (Refs #1): the detected server
   count is shown as the status item **title** next to the glyph
   (`button.title = " \(count)"`, `imagePosition = .imageLeading`,
@@ -129,7 +134,7 @@ Sources/
   StatusIcon.swift     programmatic template menu-bar glyph
 build.sh               swiftc → .app bundle → ad-hoc codesign → scripts/make_dmg.sh
 scripts/make_icons.swift  resources/*.svg → 32x32 PNGs next to the SVGs (menu-row icons)
-scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil UDZO → ad-hoc sign → mount-verify
+scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil UDRW → SetFile -a C → detach → strip xattrs → ad-hoc sign → mount-verify
 ```
 
 ## Gotchas / things to know
@@ -172,14 +177,22 @@ scripts/make_dmg.sh    .app → staging (app + Applications symlink) → hdiutil
 - **DMG packaging (`scripts/make_dmg.sh`)**: `hdiutil create -srcfolder`
   copies the staging tree, so the app's extended attributes/ACLs never
   leak into the image (`xattr -cr` on the staging dir before). The DMG is
-  UDZO-compressed and ad-hoc signed; the app inside keeps its own signature.
-  The script stages the app icon as a hidden `.VolumeIcon.icns` in the DMG
-  root and runs `SetFile -a C` on the mounted volume to mark it as a
-  container so Finder reads the custom icon. Note: on read-only UDZO images
-  `SetFile -a C` fails with error `-61` (Write Permissions Error), so the
-  container bit may not be set in the final image; Finder may still show the
-  generic volume icon in some configurations. The `.VolumeIcon.icns` file is
-  present and verified, and the `SetFile` call is best-effort. `hdiutil`
+  **UDRW (read-write)** and ad-hoc signed; the app inside keeps its own
+  signature. UDRW is a hard requirement for the custom volume icon: the
+  script stages the app icon as a hidden `.VolumeIcon.icns` in the DMG root
+  and runs `SetFile -a C` on the mounted volume to mark it as a container so
+  Finder reads the custom icon — but on read-only UDZO images `SetFile -a C`
+  fails with error `-61` (Write Permissions Error), the container bit is
+  never set, and Finder shows the generic disk icon. On UDRW the write
+  succeeds and UDRW commits the change back into the `.dmg` file when the
+  volume is detached, so the final image carries the icon (verified: the
+  mounted DMG shows the ServerMonitor icon in the Finder window title bar,
+  the sidebar/status entry, and on the Desktop). Ordering note: `codesign`
+  must run **after** detach (UDRW rewrites the file on detach, so an earlier
+  signature would cover stale bytes) and **after** `xattr -c` on the `.dmg`
+  file (detach/SetFile leave `com.apple.FinderInfo`/`com.apple.macl`/
+  `com.apple.provenance` xattrs that codesign rejects with "resource fork,
+  Finder information, or similar detritus not allowed"). `hdiutil`
   prints a deprecation warning on recent macOS (suggests `diskutil image
   create/attach`); it's harmless and the script still works. Verification:
   after attach, the mount point is parsed out of `hdiutil attach -plist`
