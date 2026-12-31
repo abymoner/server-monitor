@@ -88,10 +88,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func serverItem(for server: ServerInfo) -> NSMenuItem {
         let item = NSMenuItem()
 
-        // Icon: bundled file first (svg/jpg), SF Symbol fallback.
-        let iconFile = server.type.iconName.map { NSString(string: $0) }
-        if let iconFile,
-           let url = Bundle.main.url(forResource: iconFile.deletingPathExtension,
+        // Icon: bundled file (dedicated per type, generic server icon otherwise),
+        // SF Symbol only as a last resort if the file is missing from the bundle.
+        let iconFile = NSString(string: server.type.iconName)
+        if let url = Bundle.main.url(forResource: iconFile.deletingPathExtension,
                                      withExtension: iconFile.pathExtension),
            let svg = NSImage(contentsOf: url) {
             svg.size = NSSize(width: 16, height: 16)

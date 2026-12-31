@@ -49,7 +49,8 @@ build/ServerMonitor.app/Contents/MacOS/ServerMonitor --scan
 Click the tray icon to open the list. Each server row shows:
 
 - **Icon + type** — bundled icons for Node.js, Python, Bun, Deno, Java,
-  Apache, Nginx and databases (MySQL/PostgreSQL/Redis); SF Symbols for the rest
+  Apache, Nginx and databases (MySQL/PostgreSQL/Redis); everything else gets
+  the generic server icon (SF Symbols only if that file is missing)
 - **Ordered list** — Node, Python, Apache, Nginx, MySQL first, everything else after
 - **URL:port** — e.g. `localhost:3000`
 - **CPU % and RAM usage**

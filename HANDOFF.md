@@ -11,7 +11,7 @@ Notes for developers/agents continuing this project.
 | No Dock icon | `LSUIElement` in Info.plist + `setActivationPolicy(.accessory)` | Belt-and-braces accessory app |
 | Tray menu | `NSStatusItem` + `NSMenu` rebuilt on `menuWillOpen` | iStat-style dropdown; no polling timer → idle-cheap |
 | Detection | `lsof -iTCP -sTCP:LISTEN` + `ps` (pcpu/rss/command) | Read-only, no deps, ~2 subprocesses/refresh |
-| Type icons | SF Symbols (vector) per `ServerType.symbolName` | Brief asked for SVG-like icons; SF Symbols are native vectors |
+| Type icons | Bundled SVG per `ServerType.iconName`, generic `server-svgrepo-com.svg` fallback; SF Symbols only if the file is missing | Brief asked for SVG icons; SF Symbols kept as last resort |
 | Tray glyph | Programmatic template `NSImage` (StatusIcon.swift) | No asset files, auto light/dark tinting |
 | Kill safety | `NSAlert` confirmation → SIGTERM → SIGKILL after 2.5 s | User requirement |
 | Launch at Login | `SMAppService.mainApp` (macOS 13+) | Official API; needs ad-hoc signed stable bundle |
@@ -57,6 +57,13 @@ Notes for developers/agents continuing this project.
   are SVG (deno uses `Deno_Logo_2024.svg`). Sorting is now
   `type.sortOrder` (Node 0, Python 1, Apache 2, Nginx 3, MySQL 4, others 5),
   then port, then pid. Database icon also used for PostgreSQL/Redis.
+- [x] **Generic fallback icon for every server type** (Refs #5): every row
+  starts with the icon of its server type from `resources/`. Types without a
+  dedicated SVG (ruby, php, docker, unknown, …) fall back to the generic
+  `server-svgrepo-com.svg`; SF Symbols (`symbolName`) remain only as a last
+  resort if the generic file is missing from the bundle. `ServerType.iconName`
+  is now non-optional and its switch is exhaustive (no `default`), so a new
+  `ServerType` case must pick an icon at compile time.
 - [x] **GitHub repo link in About dialog** (Refs #2): the "About Server Monitor"
   alert gained a first button **GitHub Repository** (plus the usual Close).
   Clicking it opens `https://github.com/abymoner/server-monitor` via

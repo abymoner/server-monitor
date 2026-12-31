@@ -36,8 +36,10 @@ enum ServerType: String, CaseIterable {
         }
     }
 
-    /// Bundled icon file in resources/ (svg preferred), nil → fall back to SF Symbol.
-    var iconName: String? {
+    /// Bundled icon file in resources/ (svg preferred). Types without a dedicated
+    /// icon fall back to the generic server icon; SF Symbols are only a last
+    /// resort if the generic file is missing from the bundle.
+    var iconName: String {
         switch self {
         case .node:     return "nodejs-icon-svgrepo-com.svg"
         case .python:   return "python-svgrepo-com.svg"
@@ -47,7 +49,7 @@ enum ServerType: String, CaseIterable {
         case .bun:      return "bun.svg"
         case .deno:     return "Deno_Logo_2024.svg"
         case .java:     return "java-svgrepo-com.svg"
-        default:        return nil
+        case .ruby, .php, .docker, .unknown: return "server-svgrepo-com.svg"
         }
     }
 
