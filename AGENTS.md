@@ -26,6 +26,7 @@ ServerMonitor — a native macOS menu bar app that lists running dev servers (No
 - The app is an accessory (`NSApp.activate` is needed before any alert modal, then the `.accessory` policy is restored).
 - Launch at Login uses `SMAppService` and registers the app bundle path — moving or deleting `build/ServerMonitor.app` silently removes the login item.
 - If Finder shows a stale/generic app icon, touch the bundle or restart Finder.
+- macOS 27.3 (build 26C62): AppKit does not render any icon in menus (`NSMenuItem.image` is ignored, including in system menus); window images render normally. Do not hunt for an app bug when menu icons are missing.
 
 ## Project conventions
 
